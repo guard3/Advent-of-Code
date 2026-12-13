@@ -11,7 +11,7 @@ constexpr char input_bytes[] {
 
 constexpr auto to_int = [](auto&& seq) {
 	std::string_view str(seq);
-	const char* begin = std::to_address(str.begin()), *end = std::to_address(str.end());
+	const char *begin = str.data(), *end = begin + str.size();
 
 	std::uint64_t ret;
 	if (auto [p, e] = std::from_chars(begin, end, ret); e != std::errc{} || p != end) {
@@ -20,40 +20,29 @@ constexpr auto to_int = [](auto&& seq) {
 	return ret;
 };
 
-struct pair {
-	std::uint64_t id;
-	std::size_t count;
-
-	constexpr auto operator<=>(const pair& o) const noexcept { return count <=> o.count; }
-};
-
 int main() {
 	// Convert the input bytes to a sequence of ids as integers
-	std::vector input(std::from_range, std::string_view(input_bytes, std::size(input_bytes))
-	                                 | std::views::split('\n')
-	                                 | std::views::filter([](auto&& seq) { return !std::empty(seq); })
-	                                 | std::views::transform(to_int));
+	auto input = input_bytes | std::views::split('\n')
+	                         | std::views::filter([](auto&& seq) { return !seq.empty(); })
+	                         | std::views::transform(to_int)
+	                         | std::ranges::to<std::vector>();
 
-	// Collect pairs of ids + number of occurrences
-	auto [min_id, max_id] = std::ranges::minmax(input);
-	std::vector counted(std::from_range, std::views::iota(min_id, max_id + 1)
-	                                   | std::views::transform([&input](std::uint64_t id) {
-	                                         return pair{
-	                                             .id = id,
-	                                         	 .count = static_cast<std::size_t>(std::ranges::count(input, id))
-	                                         };
-	                                     })
-	                                   | std::views::filter([](const pair& p) { return p.count != 0; }));
+	// Count the number of occurrences of each id
+	std::ranges::sort(input);
+	auto counted = input | std::views::chunk_by(std::equal_to{})
+	                     | std::views::transform([](auto&& seq) { return std::pair{ seq.front(), seq.size() }; })
+	                     | std::ranges::to<std::vector>();
 
-	// Sort pairs from most to least common
-	std::ranges::sort(counted, std::greater{});
+	// Sort id+count pairs from most to least common
+	using pair_type = decltype(counted)::value_type;
+	std::ranges::sort(counted, std::greater{}, &pair_type::second);
 
-	// For solution 1, we just multiply the first 3 (most common) ids
+	// Multiply the first 3 (most common) ids
 	std::println("Solution 1: {}", std::ranges::fold_left(counted | std::views::take(3)
-	                                                              | std::views::transform(&pair::id), 1, std::multiplies{}));
+	                                                              | std::views::transform(&pair_type::first), 1, std::multiplies{}));
 
-	// For solution 2, we reverse the view to multiply the last 3 (least common) ids
+	// Multiply the last 3 (least common) ids
 	std::println("Solution 2: {}", std::ranges::fold_left(counted | std::views::reverse
 	                                                              | std::views::take(3)
-	                                                              | std::views::transform(&pair::id), 1, std::multiplies{}));
+	                                                              | std::views::transform(&pair_type::first), 1, std::multiplies{}));
 }

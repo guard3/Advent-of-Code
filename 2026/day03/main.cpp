@@ -1,7 +1,5 @@
 #include <print>
-#include <ranges>
 #include <algorithm>
-#include <vector>
 #include <mdspan>
 
 constexpr char input[] {
@@ -12,9 +10,9 @@ constexpr std::size_t size_y = std::size(input) / size_x;
 static_assert(std::size(input) % size_x == 0);
 
 int main() {
-	std::mdspan forest(input, size_y, size_x);
+	constexpr std::mdspan forest(input, size_y, size_x);
 
-	auto num_squares = 0zu;
+	auto num_squares = 0zu, num_rotated = 0zu;
 
 	for (auto y = 0zu; y < size_y - 1; ++y) {
 		for (auto x = 0zu; x < size_x - 1; ++x) {
@@ -26,9 +24,17 @@ int main() {
 				num_squares += forest[y,     x + i] == '#'
 				            && forest[y + i, x    ] == '#'
 				            && forest[y + i, x + i] == '#';
+
+				// Find rotated points on the Y-axis, as long as the required indices are within the map bounds
+				for (auto j = 1; y + i + j < size_y && x >= j; ++j) {
+					num_rotated += forest[y + j,     x + i    ] == '#'
+					            && forest[y + i + j, x + i - j] == '#'
+					            && forest[y + i,     x - j    ] == '#';
+				}
 			}
 		}
 	}
 
 	std::println("Solution 1: {}", num_squares);
+	std::println("Solution 2: {}", num_squares + num_rotated);
 }

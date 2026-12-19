@@ -21,16 +21,11 @@ int main() {
 			if (forest[y, x] != '#')
 				continue;
 
-			for (auto i = x + 1; i < size_x; ++i) {
-				if (forest[y, i] != '#')
-					continue;
-
-				for (auto j = y + 1; j < size_y; ++j) {
-					if (forest[j, i] != '#')
-						continue;
-
-					num_squares += forest[j, x] == '#' && i - x == j - y;
-				}
+			// Found one potential point, find the next one as long as it's within the map bounds
+			for (auto i = 1; x + i < size_x && y + i < size_y; ++i) {
+				num_squares += forest[y,     x + i] == '#'
+				            && forest[y + i, x    ] == '#'
+				            && forest[y + i, x + i] == '#';
 			}
 		}
 	}
